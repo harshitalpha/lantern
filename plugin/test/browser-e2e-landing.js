@@ -59,6 +59,14 @@ const PAGE = 'file://' + path.join(__dirname, '..', '..', 'docs', 'index.html');
     await until(() => cdp.eval('!!document.querySelector("#dash .qcard [data-opt]")'), 'replayed question', 12000);
     ok(true, 'replay restarts the demo');
 
+    // "Try the live demo" restarts the demo and scrolls to it
+    await cdp.eval('window.scrollTo(0, 2000)'); await sleep(300);
+    await click('#try-demo');
+    await sleep(900);
+    ok(await cdp.eval('(() => { const r = document.querySelector("#demo").getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })()'), 'Try the live demo scrolls the demo into view');
+    ok(await cdp.eval('document.querySelector("#demo").classList.contains("pulse")'), 'demo pulses');
+    await until(() => cdp.eval('!!document.querySelector("#dash .qcard [data-opt]")'), 'question after Try button', 12000);
+
     // feature explorer
     const n = await cdp.eval('document.querySelectorAll(".ftab").length');
     ok(n === 8, `explorer has ${n} tabs`);

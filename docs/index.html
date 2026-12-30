@@ -72,6 +72,8 @@ h1 em { font-style: normal; background: linear-gradient(90deg, #FBBF24, #FDE68A)
 
 /* demo */
 .demo { position: relative; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 30px 80px rgba(0, 0, 0, .55), 0 0 0 1px rgba(255, 255, 255, .02) inset; overflow: hidden; }
+.demo.pulse { animation: glow 1.2s ease-out; }
+@keyframes glow { 0% { box-shadow: 0 0 0 0 rgba(251,191,36,.7), 0 30px 80px rgba(0,0,0,.55); } 100% { box-shadow: 0 0 0 28px rgba(251,191,36,0), 0 30px 80px rgba(0,0,0,.55); } }
 .demo .bar { display: flex; align-items: center; gap: 7px; padding: 10px 14px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--muted); }
 .demo .bar i { width: 10px; height: 10px; border-radius: 50%; background: #3a3e48; }
 .demo .bar i:nth-child(1) { background: #ff5f57; } .demo .bar i:nth-child(2) { background: #febc2e; } .demo .bar i:nth-child(3) { background: #28c840; }
@@ -239,7 +241,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 14px; justify-content: space
         <div class="cmd"><code data-cmd></code><button class="copy" data-copy>Copy</button></div>
         <small data-scope-note></small>
       </div>
-      <div class="cta-row"><a class="btn amber" href="#demo">Try the live demo ↓</a><a class="btn" href="#how">How it works</a></div>
+      <div class="cta-row"><a class="btn amber" href="#demo" id="try-demo">Try the live demo ↓</a><a class="btn" href="#how">How it works</a></div>
     </div>
 
     <div class="demo" id="demo" aria-label="Interactive demo of Lantern">
@@ -466,6 +468,13 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 14px; justify-content: space
     hint.textContent = 'That is the whole loop. Zero terminal typing.'; replay.hidden = false;
   }
   replay.addEventListener('click', demo);
+  $('#try-demo').addEventListener('click', (e) => {
+    e.preventDefault();
+    $('#demo').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
+    demoObs.disconnect();
+    demo();
+    const d = $('#demo'); d.classList.remove('pulse'); void d.offsetWidth; d.classList.add('pulse');
+  });
   const demoObs = new IntersectionObserver((es) => { if (es[0].isIntersecting) { demoObs.disconnect(); demo(); } }, { threshold: 0.25 });
   demoObs.observe($('#demo'));
 
