@@ -1,0 +1,542 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lantern: talk to Claude Code from a dashboard, not a terminal</title>
+<meta name="description" content="Lantern is a Claude Code plugin that moves the conversation out of the terminal: Claude asks you questions, publishes documents for review, records decisions and shows its plan and tests in a dashboard on your own machine.">
+<meta property="og:title" content="Lantern: a dashboard for Claude Code">
+<meta property="og:description" content="Answer Claude's questions, review its documents, track its plan. All on localhost.">
+<meta name="theme-color" content="#0E0F13">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23FBBF24' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 3h6'/%3E%3Cpath d='M12 3v2'/%3E%3Cpath d='M8 7h8l1 3v8a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-8z'/%3E%3Cpath d='M12 12v4'/%3E%3C/svg%3E">
+<style>
+:root {
+  --bg: #0E0F13; --bg2: #14161B; --panel: #1A1D24; --line: #2A2E37; --ink: #F4F4F1; --text: #C9CCD4; --muted: #8A8E98;
+  --amber: #FBBF24; --amber-d: #B45309; --green: #4ADE80; --blue: #7C93FF; --red: #F87171;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --sans: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --maxw: 1160px;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 76px; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 var(--sans); -webkit-font-smoothing: antialiased; }
+a { color: var(--amber); text-decoration: none; }
+a:hover { text-decoration: underline; }
+button { font: inherit; cursor: pointer; }
+img { max-width: 100%; display: block; }
+:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; border-radius: 6px; }
+.wrap { max-width: var(--maxw); margin: 0 auto; padding: 0 24px; }
+.mono { font-family: var(--mono); }
+.skip { position: absolute; left: -999px; top: 8px; background: var(--amber); color: #111; padding: 8px 12px; border-radius: 8px; z-index: 100; }
+.skip:focus { left: 8px; }
+
+/* nav */
+nav.top { position: sticky; top: 0; z-index: 50; backdrop-filter: blur(12px); background: rgba(14, 15, 19, 0.72); border-bottom: 1px solid transparent; transition: border-color .2s; }
+nav.top.scrolled { border-color: var(--line); }
+nav.top .wrap { display: flex; align-items: center; gap: 22px; height: 64px; }
+.brand { display: flex; align-items: center; gap: 10px; color: var(--ink); font-weight: 700; font-size: 18px; letter-spacing: .01em; }
+.brand:hover { text-decoration: none; }
+nav.top .links { display: flex; gap: 22px; margin-left: 14px; }
+nav.top .links a { color: var(--text); font-size: 14px; }
+nav.top .links a:hover { color: var(--ink); text-decoration: none; }
+nav.top .sp { flex: 1; }
+.btn { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 18px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); font-weight: 600; font-size: 14px; }
+.btn:hover { text-decoration: none; border-color: #444955; }
+.btn.amber { background: var(--amber); color: #16181D; border-color: var(--amber); }
+.btn.amber:hover { background: #fcd05a; }
+
+/* hero */
+.hero { position: relative; overflow: hidden; padding: 72px 0 56px; }
+.hero::before { content: ""; position: absolute; inset: 0; pointer-events: none; background:
+  radial-gradient(600px circle at var(--mx, 70%) var(--my, 20%), rgba(251, 191, 36, 0.16), transparent 60%),
+  radial-gradient(900px 400px at 10% -10%, rgba(124, 147, 255, 0.10), transparent 70%); }
+.hero .grid > * { min-width: 0; }
+.hero .grid { position: relative; display: grid; grid-template-columns: 1.02fr 1fr; gap: 48px; align-items: center; }
+.pill { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; font-size: 13px; color: var(--text); background: rgba(26, 29, 36, 0.7); }
+.pill i { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 10px var(--green); }
+h1 { margin: 18px 0 16px; font-size: clamp(36px, 5.2vw, 60px); line-height: 1.06; letter-spacing: -0.02em; color: var(--ink); }
+h1 em { font-style: normal; background: linear-gradient(90deg, #FBBF24, #FDE68A); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.lede { font-size: 19px; color: var(--text); max-width: 34em; }
+.install { margin-top: 28px; background: var(--bg2); border: 1px solid var(--line); border-radius: 14px; padding: 8px; }
+.tabs { display: flex; gap: 4px; padding: 2px 2px 8px; }
+.tab { border: none; background: transparent; color: var(--muted); padding: 7px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; }
+.tab[aria-selected="true"] { background: var(--panel); color: var(--ink); }
+.cmd { display: flex; align-items: center; gap: 10px; background: #0A0B0E; border-radius: 10px; padding: 12px 12px 12px 16px; }
+.cmd code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; font: 13px/1.5 var(--mono); color: #E8E8E3; scrollbar-width: none; }
+.cmd code::-webkit-scrollbar { display: none; }
+.cmd code b { color: var(--amber); font-weight: 400; }
+.copy { flex: none; min-width: 78px; min-height: 36px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); font-size: 13px; font-weight: 600; }
+.copy.done { background: var(--green); color: #07210F; border-color: var(--green); }
+.install small { display: block; padding: 8px 6px 2px; color: var(--muted); font-size: 12.5px; }
+.cta-row { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 22px; }
+
+/* demo */
+.demo { position: relative; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 30px 80px rgba(0, 0, 0, .55), 0 0 0 1px rgba(255, 255, 255, .02) inset; overflow: hidden; }
+.demo .bar { display: flex; align-items: center; gap: 7px; padding: 10px 14px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+.demo .bar i { width: 10px; height: 10px; border-radius: 50%; background: #3a3e48; }
+.demo .bar i:nth-child(1) { background: #ff5f57; } .demo .bar i:nth-child(2) { background: #febc2e; } .demo .bar i:nth-child(3) { background: #28c840; }
+.demo .bar span { margin-left: 8px; }
+.term { background: #0A0B0E; padding: 12px 14px; font: 12.5px/1.6 var(--mono); min-height: 142px; color: #cfd2d8; }
+.term .ln { white-space: pre-wrap; opacity: 0; animation: in .25s forwards; }
+.term .you { color: #7f8490; } .term .ok { color: var(--green); } .term .am { color: var(--amber); } .term .dim { color: #6d717c; }
+.caret { display: inline-block; width: 7px; height: 14px; background: var(--amber); vertical-align: -2px; animation: blink 1s steps(2) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+@keyframes in { to { opacity: 1; } }
+.dash { background: #F4F4F1; color: #16181D; padding: 14px; min-height: 270px; font-size: 13px; }
+.dash .dh { display: flex; align-items: center; gap: 8px; font-weight: 700; margin-bottom: 10px; }
+.dash .dh .st { margin-left: auto; font-weight: 600; font-size: 11px; padding: 3px 9px; border-radius: 999px; background: #FDF3E7; color: #8A4A0B; }
+.dash .dh .st.ok { background: #E3F5E8; color: #1D6B36; }
+.qcard { background: #fff; border: 2px solid #B45309; border-radius: 12px; padding: 14px; animation: pop .3s; }
+@keyframes pop { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+.qcard .flag { display: inline-block; background: #B45309; color: #fff; font-size: 10px; font-weight: 700; letter-spacing: .06em; padding: 2px 7px; border-radius: 5px; margin-right: 6px; }
+.qcard h4 { margin: 8px 0 4px; font-size: 15px; }
+.qcard p { margin: 0 0 10px; color: #3D414B; font-size: 12.5px; }
+.opts { display: grid; gap: 6px; }
+.opt { text-align: left; background: #fff; border: 2px solid #E2E2DC; border-radius: 9px; padding: 8px 11px; color: #16181D; }
+.opt b { font-size: 13px; } .opt span { display: block; font-size: 11.5px; color: #6B6F7A; }
+.opt .pk { margin-left: 6px; font-size: 9px; font-weight: 700; background: #E3F5E8; color: #1D6B36; padding: 1px 6px; border-radius: 4px; }
+.opt[aria-checked="true"] { border-color: #2F4AC0; background: #F3F5FE; }
+.row2 { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.dbtn { border: 1px solid #D5D5CE; background: #fff; color: #16181D; border-radius: 8px; padding: 7px 12px; font-weight: 600; font-size: 12.5px; }
+.dbtn.pri { background: #16181D; color: #fff; border-color: #16181D; }
+.dbtn.grn { background: #1D6B36; color: #fff; border-color: #1D6B36; }
+.dbtn:disabled { opacity: .45; cursor: not-allowed; }
+.doc { background: #fff; border-radius: 12px; padding: 14px; border: 1px solid #E2E2DC; animation: pop .3s; }
+.doc .meta { display: flex; gap: 8px; align-items: center; font-size: 12px; color: #6B6F7A; margin-bottom: 8px; }
+.doc .meta b { color: #16181D; font-family: var(--mono); font-size: 12px; }
+.doc h5 { margin: 6px 0; font-size: 14px; }
+.sent { display: block; width: 100%; text-align: left; background: transparent; border: none; padding: 5px 6px; margin: 1px -6px; border-radius: 6px; color: #3D414B; font-size: 12.5px; line-height: 1.45; }
+.sent:hover { background: #FFF6D6; }
+.sent.commented { background: #FFE9A6; }
+.bubble { margin: 8px 0 0; padding: 8px 10px; border-radius: 8px; background: #FDF3E7; border-left: 3px solid #B45309; font-size: 12px; }
+.note { font-size: 11.5px; color: #6B6F7A; margin-top: 8px; }
+.demo-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+.demo-foot button { border: 1px solid var(--line); background: transparent; color: var(--text); border-radius: 8px; padding: 5px 10px; font-size: 12px; }
+.steps { display: flex; gap: 6px; }
+.steps i { width: 22px; height: 4px; border-radius: 4px; background: var(--line); transition: background .3s; }
+.steps i.on { background: var(--amber); }
+
+/* sections */
+section { padding: 84px 0; position: relative; }
+section.alt { background: var(--bg2); border-block: 1px solid var(--line); }
+.eyebrow { font-size: 12.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--amber); }
+h2 { margin: 10px 0 14px; font-size: clamp(28px, 3.6vw, 42px); line-height: 1.12; letter-spacing: -0.015em; color: var(--ink); }
+.sub { max-width: 40em; color: var(--text); font-size: 18px; }
+.reveal { opacity: 0; transform: translateY(18px); transition: opacity .6s, transform .6s; }
+.reveal.in { opacity: 1; transform: none; }
+
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; margin-top: 8px; }
+.stat { background: var(--bg2); padding: 22px 20px; }
+.stat b { display: block; font-size: 34px; color: var(--ink); letter-spacing: -0.02em; }
+.stat span { font-size: 13.5px; color: var(--muted); }
+
+.cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 36px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 24px; }
+.card .ic { width: 42px; height: 42px; border-radius: 11px; background: rgba(251, 191, 36, .12); color: var(--amber); display: grid; place-items: center; font-size: 20px; margin-bottom: 14px; }
+.card h3 { margin: 0 0 8px; color: var(--ink); font-size: 18px; }
+.card p { margin: 0; font-size: 15px; }
+.card.before { border-color: #4a2a2a; } .card.before .ic { background: rgba(248, 113, 113, .12); color: var(--red); }
+
+/* feature explorer */
+.explorer { margin-top: 36px; display: grid; grid-template-columns: 300px 1fr; gap: 28px; align-items: start; }
+.ftabs { display: flex; flex-direction: column; gap: 6px; }
+.ftab { display: flex; gap: 12px; align-items: center; text-align: left; border: 1px solid transparent; background: transparent; color: var(--text); padding: 12px 14px; border-radius: 12px; }
+.ftab:hover { background: var(--panel); }
+.ftab[aria-selected="true"] { background: var(--panel); border-color: var(--line); color: var(--ink); box-shadow: inset 3px 0 0 var(--amber); }
+.ftab span:first-child { font-size: 20px; width: 28px; text-align: center; }
+.ftab b { display: block; font-size: 15px; } .ftab small { color: var(--muted); font-size: 12.5px; }
+.fpanel { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 26px; min-height: 480px; }
+.fpanel h3 { margin: 0 0 8px; font-size: 24px; color: var(--ink); }
+.fpanel ul { margin: 14px 0 20px; padding-left: 0; list-style: none; display: grid; gap: 8px; }
+.fpanel li { display: flex; gap: 10px; font-size: 15px; } .fpanel li::before { content: "✓"; color: var(--green); font-weight: 700; }
+.shot { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #0A0B0E; }
+.shot .bar { display: flex; gap: 6px; padding: 9px 12px; background: #14161B; border-bottom: 1px solid var(--line); }
+.shot .bar i { width: 9px; height: 9px; border-radius: 50%; background: #3a3e48; }
+.shot img { width: 100%; max-height: 380px; object-fit: cover; object-position: top; transition: opacity .25s; }
+.shot img.small { object-fit: contain; max-height: 420px; background: #E8E8E3; padding: 12px; }
+.cmdmock { padding: 22px; background: #F4F4F1; }
+.cmdmock .b { background: #16181D; border-radius: 14px; padding: 10px; display: flex; gap: 8px; align-items: center; }
+.cmdmock .b div { height: 36px; border-radius: 9px; background: #23262E; color: #9aa0ad; font-size: 13px; display: flex; align-items: center; padding: 0 12px; }
+.cmdmock .b .t { flex: 1; } .cmdmock .b .s { background: var(--amber); color: #16181D; font-weight: 700; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.chip { font-size: 12.5px; padding: 6px 11px; border-radius: 999px; background: #23262E; color: #D8DAE0; border: 1px solid var(--line); }
+
+/* how it works */
+.flow { margin-top: 40px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; counter-reset: s; position: relative; }
+.flow .st { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 22px; position: relative; }
+.flow .st::before { counter-increment: s; content: counter(s); display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--amber); color: #16181D; font-weight: 800; margin-bottom: 14px; }
+.flow h3 { margin: 0 0 6px; color: var(--ink); font-size: 17px; }
+.flow p { margin: 0; font-size: 14.5px; }
+.flow code, .inl { font: 12.5px var(--mono); background: #0A0B0E; padding: 2px 6px; border-radius: 5px; color: var(--amber); }
+.quick { margin-top: 36px; display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.qbox { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+.qbox h3 { margin: 0 0 10px; font-size: 16px; color: var(--ink); }
+.qbox .cmd { margin-top: 8px; }
+.qbox p { margin: 8px 0 0; font-size: 14px; color: var(--muted); }
+
+/* privacy */
+.priv { display: grid; grid-template-columns: 1.1fr 1fr; gap: 36px; align-items: center; margin-top: 8px; }
+.arch { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 22px; font: 12.5px/1.7 var(--mono); color: var(--text); overflow-x: auto; white-space: pre; }
+.arch b { color: var(--amber); font-weight: 400; } .arch i { color: var(--green); font-style: normal; }
+.ticks { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 12px; }
+.ticks li { display: flex; gap: 12px; } .ticks li::before { content: "🔒"; }
+
+/* faq */
+details { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 0 20px; margin-top: 10px; }
+summary { cursor: pointer; list-style: none; padding: 16px 0; font-weight: 600; color: var(--ink); display: flex; justify-content: space-between; gap: 12px; }
+summary::-webkit-details-marker { display: none; }
+summary::after { content: "+"; color: var(--amber); font-size: 22px; line-height: 1; transition: transform .2s; }
+details[open] summary::after { transform: rotate(45deg); }
+details p { margin: 0 0 16px; font-size: 15px; }
+
+.final { text-align: center; padding: 96px 0; background: radial-gradient(600px 300px at 50% 0%, rgba(251, 191, 36, .14), transparent 70%); }
+.final .install { max-width: 720px; margin: 28px auto 0; text-align: left; }
+footer { border-top: 1px solid var(--line); padding: 28px 0; color: var(--muted); font-size: 14px; }
+footer .wrap { display: flex; flex-wrap: wrap; gap: 14px; justify-content: space-between; }
+
+@media (max-width: 980px) {
+  .hero .grid, .priv, .quick { grid-template-columns: 1fr; }
+  .explorer { grid-template-columns: 1fr; }
+  .ftabs { flex-direction: row; overflow-x: auto; padding-bottom: 6px; }
+  .ftab { flex: none; } .ftab small { display: none; }
+  .cards, .flow { grid-template-columns: 1fr 1fr; }
+  .stats { grid-template-columns: 1fr 1fr; }
+  nav.top .links { display: none; }
+}
+@media (max-width: 620px) { .cards, .flow { grid-template-columns: 1fr; } .hero { padding-top: 40px; } section { padding: 60px 0; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } .reveal { opacity: 1; transform: none; } .term .ln { opacity: 1; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<nav class="top" id="nav" aria-label="Main">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="Lantern home">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#FBBF24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6"/><path d="M12 3v2"/><path d="M8 7h8l1 3v8a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-8z"/><path d="M12 12v4"/></svg>
+      Lantern
+    </a>
+    <div class="links"><a href="#why">Why</a><a href="#features">Features</a><a href="#how">How it works</a><a href="#install">Install</a><a href="#faq">FAQ</a></div>
+    <span class="sp"></span>
+    <a class="btn" href="https://github.com/harshitalpha/lantern" rel="noopener">GitHub ↗</a>
+    <a class="btn amber" href="#install">Get Lantern</a>
+  </div>
+</nav>
+
+<main id="main">
+<header class="hero" id="top">
+  <div class="wrap grid">
+    <div>
+      <span class="pill"><i></i> A Claude Code plugin · runs only on your machine</span>
+      <h1>Stop answering Claude <em>in a terminal.</em></h1>
+      <p class="lede">Lantern gives Claude Code a dashboard. It asks you questions, publishes documents for you to review, records decisions and shows its plan and tests, while you answer, comment and approve in a browser tab.</p>
+      <div class="install" id="install-hero">
+        <div class="tabs" role="tablist" aria-label="Install scope">
+          <button class="tab" role="tab" aria-selected="true" data-scope="user">Machine</button>
+          <button class="tab" role="tab" aria-selected="false" data-scope="project">Project</button>
+          <button class="tab" role="tab" aria-selected="false" data-scope="local">Folder</button>
+        </div>
+        <div class="cmd"><code data-cmd></code><button class="copy" data-copy>Copy</button></div>
+        <small data-scope-note></small>
+      </div>
+      <div class="cta-row"><a class="btn amber" href="#demo">Try the live demo ↓</a><a class="btn" href="#how">How it works</a></div>
+    </div>
+
+    <div class="demo" id="demo" aria-label="Interactive demo of Lantern">
+      <div class="bar"><i></i><i></i><i></i><span>claude · invoice-service</span></div>
+      <div class="term" id="term" aria-live="polite"></div>
+      <div class="dash" id="dash"></div>
+      <div class="demo-foot"><span id="demo-hint">Click an answer to see what Claude does next</span><div class="steps" id="steps"><i></i><i></i><i></i><i></i></div><button id="replay" hidden>↻ Replay</button></div>
+    </div>
+  </div>
+</header>
+
+<section id="why" class="alt">
+  <div class="wrap">
+    <div class="reveal"><span class="eyebrow">Why Lantern</span>
+      <h2>Long Claude sessions bury your decisions in scrollback.</h2>
+      <p class="sub">A terminal is great for typing commands, and awkward for judging a design, answering five questions at once, or finding what you decided last Tuesday.</p></div>
+    <div class="stats reveal" aria-label="Lantern in numbers">
+      <div class="stat"><b data-count="12">0</b><span>tools Claude can call</span></div>
+      <div class="stat"><b data-count="6">0</b><span>document templates (PRD, design doc, API spec…)</span></div>
+      <div class="stat"><b data-count="0">0</b><span>npm dependencies</span></div>
+      <div class="stat"><b data-count="141">0</b><span>automated tests</span></div>
+    </div>
+    <div class="cards">
+      <div class="card before reveal"><div class="ic">💬</div><h3>Questions get lost</h3><p>Claude asks mid-paragraph, you scroll back, answer in prose, and hope it parsed your intent. With Lantern every question is a card with options, a recommended pick and a note field.</p></div>
+      <div class="card before reveal"><div class="ic">📄</div><h3>Documents are walls of text</h3><p>Reviewing a 400-line spec in a terminal is miserable. Lantern renders it, shows what changed, and lets you select text and comment like in a doc editor.</p></div>
+      <div class="card before reveal"><div class="ic">🧭</div><h3>Nobody knows the state</h3><p>What did we decide? What is Claude doing now? Which tests fail? One screen answers all three, across every session and project.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="features">
+  <div class="wrap">
+    <div class="reveal"><span class="eyebrow">What you get</span>
+      <h2>Everything Claude needs from you, in one place.</h2>
+      <p class="sub">Pick a feature to see it. These are real screenshots from Lantern's own end-to-end tests.</p></div>
+    <div class="explorer reveal">
+      <div class="ftabs" role="tablist" aria-label="Features" id="ftabs"></div>
+      <div class="fpanel" id="fpanel" role="tabpanel"></div>
+    </div>
+  </div>
+</section>
+
+<section id="how" class="alt">
+  <div class="wrap">
+    <div class="reveal"><span class="eyebrow">How it works</span>
+      <h2>Four steps, and your terminal stays quiet.</h2>
+      <p class="sub">Lantern is a Claude Code plugin. Claude gets a handful of tools; you get a dashboard that updates live.</p></div>
+    <div class="flow">
+      <div class="st reveal"><h3>Install once</h3><p>One command adds the plugin and the <span class="inl">lantern</span> command. Nothing is created in your projects yet.</p></div>
+      <div class="st reveal"><h3>Start Claude as usual</h3><p>Run <span class="inl">claude</span> in any folder. The first time Claude needs you, Lantern sets up <span class="inl">.lantern/</span> and prints a link.</p></div>
+      <div class="st reveal"><h3>Claude asks and publishes</h3><p>Questions, specs, plans, test results and decisions arrive in the dashboard instead of the scrollback.</p></div>
+      <div class="st reveal"><h3>You steer from the browser</h3><p>Answer, comment on a sentence, approve a version, roll back, or message Claude. It picks everything up on its next step.</p></div>
+    </div>
+    <div class="quick">
+      <div class="qbox reveal"><h3>Open the dashboard for a project</h3><div class="cmd"><code>lantern open</code><button class="copy" data-copy-text="lantern open">Copy</button></div><p>Sets the folder up if needed, starts its background server and opens your browser.</p></div>
+      <div class="qbox reveal"><h3>See every project in one window</h3><div class="cmd"><code>lantern hub</code><button class="copy" data-copy-text="lantern hub">Copy</button></div><p>The Hub lists projects, what is running and what needs you, and starts Lantern in any folder.</p></div>
+      <div class="qbox reveal"><h3>Check your setup</h3><div class="cmd"><code>lantern doctor</code><button class="copy" data-copy-text="lantern doctor">Copy</button></div><p>Pass or fail for Claude Code, the plugin, hooks and the server, each with a fix.</p></div>
+      <div class="qbox reveal"><h3>Switch it off in one folder</h3><div class="cmd"><code>lantern off</code><button class="copy" data-copy-text="lantern off">Copy</button></div><p>Claude Code runs as if Lantern weren't there. <span class="inl">lantern on</span> brings it back.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="privacy">
+  <div class="wrap priv">
+    <div class="reveal"><span class="eyebrow">Private by design</span>
+      <h2>Your dashboard never leaves your machine.</h2>
+      <p class="sub">Lantern is a small local server per project. There is no Lantern cloud, no account and no telemetry.</p>
+      <ul class="ticks">
+        <li><span>Listens on <span class="inl">127.0.0.1</span> only, behind a per-project token and a same-site cookie.</span></li>
+        <li><span>State lives in <span class="inl">.lantern/</span> in your project: a SQLite file, version snapshots and logs. Delete it any time.</span></li>
+        <li><span>Zero npm dependencies: Node 22's built-in SQLite and HTTP. Nothing to audit but the repo.</span></li>
+        <li><span>Claude itself still talks to Anthropic as it always does. Lantern adds nothing on top.</span></li>
+      </ul></div>
+    <div class="arch reveal" aria-label="Architecture diagram">claude <b>(your terminal)</b>
+  ├─ <i>MCP tools</i>  ask_user · publish_artifact · record_decision …
+  └─ <i>hooks</i>      deliver your messages · read test output
+            │  HTTP + token
+            ▼
+<b>lantern daemon</b>  (one per project · 127.0.0.1 only)
+  ├─ .lantern/lantern.db      questions · versions · plan
+  ├─ docs/                    the files Claude publishes
+  └─ dashboard  ◀──────────▶  <b>your browser</b> (live over WebSocket)
+
+<b>Lantern Hub</b> ──▶ ~/.lantern/registry   every project on this machine</div>
+  </div>
+</section>
+
+<section id="faq" class="alt">
+  <div class="wrap" style="max-width: 820px">
+    <div class="reveal"><span class="eyebrow">FAQ</span><h2>Good questions</h2></div>
+    <details class="reveal"><summary>What do I need to run it?</summary><p>Claude Code (2.1.292 or newer for the one-step install) and Node.js 22.13+. macOS and Linux are supported. Chrome-based browsers give you voice input.</p></details>
+    <details class="reveal"><summary>Does it change how Claude Code works in my repos?</summary><p>Only when it is needed. Nothing is created until Claude first asks a blocking question or publishes a document. Documents go under <span class="inl">docs/</span> and everything else under <span class="inl">.lantern/</span>, which ignores itself in git. <span class="inl">lantern off</span> switches it off for a folder.</p></details>
+    <details class="reveal"><summary>What if Claude needs an answer and I'm away?</summary><p>Questions can have a timeout with a fallback to Claude's recommended option, or you can answer "Let Claude decide". Non-blocking questions don't stop Claude at all: it goes ahead with its pick and you can Keep or Change it later.</p></details>
+    <details class="reveal"><summary>Can my team use it?</summary><p>Install with <span class="inl">--scope project</span> and commit <span class="inl">.claude/settings.json</span>. Each teammate runs the same command once per clone. <span class="inl">--scope local</span> tries it in one repo without affecting anyone else.</p></details>
+    <details class="reveal"><summary>Can I control Claude from the dashboard?</summary><p>Yes. The message bar sends text or voice to the best session, a specific one, all of them, or starts a new one. <b>Pause Claude</b> blocks every tool call until you resume, and Listen mode keeps Claude waiting for your next message when it finishes.</p></details>
+    <details class="reveal"><summary>Is voice input private?</summary><p>Voice uses your browser's speech recognition. In Chrome that audio is processed by the browser vendor's service, so use the text box if that matters to you.</p></details>
+    <details class="reveal"><summary>Can I uninstall it cleanly?</summary><p><span class="inl">lantern uninstall</span> removes the plugin and the command. It never deletes a project's <span class="inl">.lantern/</span> or <span class="inl">docs/</span>; it prints how to remove those by hand.</p></details>
+  </div>
+</section>
+
+<section class="final" id="get">
+  <div class="wrap">
+    <div class="reveal"><span class="eyebrow">Get started</span><h2>Give Claude a place to ask you things.</h2>
+      <p class="sub" style="margin-inline:auto">One command, then start <span class="inl">claude</span> like you always do.</p></div>
+    <div class="install reveal" id="install-final">
+      <div class="tabs" role="tablist" aria-label="Install scope">
+        <button class="tab" role="tab" aria-selected="true" data-scope="user">Machine</button>
+        <button class="tab" role="tab" aria-selected="false" data-scope="project">Project</button>
+        <button class="tab" role="tab" aria-selected="false" data-scope="local">Folder</button>
+      </div>
+      <div class="cmd"><code data-cmd></code><button class="copy" data-copy>Copy</button></div>
+      <small data-scope-note></small>
+    </div>
+    <div class="cta-row" style="justify-content:center"><a class="btn" href="https://github.com/harshitalpha/lantern" rel="noopener">Star on GitHub ↗</a><a class="btn" href="https://github.com/harshitalpha/lantern#readme" rel="noopener">Read the docs</a></div>
+  </div>
+</section>
+</main>
+
+<footer><div class="wrap"><span>Lantern · a dashboard for Claude Code</span><span><a href="https://github.com/harshitalpha/lantern" rel="noopener">GitHub</a> · <a href="https://github.com/harshitalpha/lantern/blob/main/TESTING.md" rel="noopener">Testing</a> · <a href="https://github.com/harshitalpha/lantern/issues" rel="noopener">Issues</a></span></div></footer>
+
+<script>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const wait = (ms) => new Promise((r) => setTimeout(r, reduce ? 0 : ms));
+
+  // ---- install box (hero + footer share the chosen scope) ------------------------------------------
+  const BASE = 'curl -fsSL https://raw.githubusercontent.com/harshitalpha/lantern/main/install.sh | sh';
+  const SCOPES = {
+    user: { cmd: BASE, note: 'Every project on this laptop. Needs Claude Code and Node 22+. Safe to re-run.' },
+    project: { cmd: `${BASE} -s -- --scope project`, note: 'Run inside the repo, then commit .claude/settings.json. Teammates run the same line once per clone.' },
+    local: { cmd: `${BASE} -s -- --scope local`, note: 'Only you, only this repo. Nothing tracked by git changes.' },
+  };
+  let scope = 'user';
+  const paint = (cmd) => cmd.replace('curl -fsSL', '<b>curl</b> -fsSL').replace('| sh', '| <b>sh</b>');
+  function renderInstall() {
+    $$('.install').forEach((box) => {
+      $$('.tab', box).forEach((t) => t.setAttribute('aria-selected', String(t.dataset.scope === scope)));
+      $('[data-cmd]', box).innerHTML = paint(SCOPES[scope].cmd);
+      $('[data-scope-note]', box).textContent = SCOPES[scope].note;
+    });
+  }
+  document.addEventListener('click', async (e) => {
+    const tab = e.target.closest('.install .tab');
+    if (tab) { scope = tab.dataset.scope; renderInstall(); return; }
+    const c = e.target.closest('[data-copy],[data-copy-text]');
+    if (!c) return;
+    const text = c.dataset.copyText || SCOPES[scope].cmd;
+    try { await navigator.clipboard.writeText(text); } catch {
+      const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); } catch { /* manual copy */ } ta.remove();
+    }
+    const old = c.textContent; c.textContent = 'Copied ✓'; c.classList.add('done');
+    setTimeout(() => { c.textContent = old; c.classList.remove('done'); }, 1600);
+  });
+  renderInstall();
+
+  // ---- the live demo: ask → answer → publish → comment → approve --------------------------------------
+  const term = $('#term'); const dash = $('#dash'); const steps = $$('#steps i'); const hint = $('#demo-hint'); const replay = $('#replay');
+  let run = 0;
+  const line = (text, cls = '') => { const d = document.createElement('div'); d.className = `ln ${cls}`; d.textContent = text; term.appendChild(d); term.scrollTop = term.scrollHeight; return d; };
+  const setStep = (n) => steps.forEach((s, i) => s.classList.toggle('on', i < n));
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  async function typeLines(id, arr) { for (const [t, c, d] of arr) { if (id !== run) return false; line(t, c); await wait(d || 450); } return id === run; }
+  const choose = (sel) => new Promise((res) => { dash.addEventListener('click', function h(e) { const b = e.target.closest(sel); if (b) { dash.removeEventListener('click', h); res(b); } }); });
+
+  async function demo() {
+    const id = ++run;
+    term.innerHTML = ''; setStep(0); replay.hidden = true;
+    hint.textContent = 'Claude is working… it will need a decision';
+    dash.innerHTML = '<div class="dh">Lantern <span class="st">No session waiting</span></div><div class="note">Nothing needs you right now.</div>';
+    await wait(500);
+    if (!(await typeLines(id, [['$ claude', 'you', 300], ['› Design invoice storage for the new service', 'you', 600], ['● Reading the PRD… need one decision before the design doc.', 'dim', 700], ['● ask_user → Lantern (question sent to your dashboard)', 'am', 300]]))) return;
+    // 1. the question
+    let picked = 'pg';
+    const draw = () => {
+      dash.innerHTML = `<div class="dh">Lantern <span class="st">1 question waiting</span></div>
+      <div class="qcard"><span class="flag">BLOCKING</span><span class="note">Session A · docs/design-doc.md › Storage</span>
+        <h4>Which database should invoices live in?</h4><p>Invoices need unique numbers per merchant and month-end reconciliation queries.</p>
+        <div class="opts" role="radiogroup">
+          ${[['pg', 'PostgreSQL', 'Unique constraints, transactions, SQL for reconciliation.', true], ['my', 'MySQL', 'Same guarantees; pick if your team already runs it.'], ['dy', 'DynamoDB', 'Scales easily, reconciliation gets awkward.']]
+    .map(([v, l, d, p]) => `<button class="opt" role="radio" aria-checked="${picked === v}" data-opt="${v}" data-label="${l}"><b>${l}</b>${p ? '<span class="pk">CLAUDE’S PICK</span>' : ''}<span>${d}</span></button>`).join('')}
+        </div>
+        <div class="row2"><button class="dbtn pri" data-send>Send answer to Claude</button><button class="dbtn" data-decide>Let Claude decide</button></div></div>`;
+    };
+    draw(); hint.textContent = 'Pick an option, then send it'; setStep(1);
+    const onPick = (e) => { const o = e.target.closest('[data-opt]'); if (o) { picked = o.dataset.opt; draw(); } };
+    dash.addEventListener('click', onPick);
+    const btn = await choose('[data-send],[data-decide]');
+    dash.removeEventListener('click', onPick);
+    if (id !== run) return;
+    const label = btn.hasAttribute('data-decide') ? 'PostgreSQL' : ({ pg: 'PostgreSQL', my: 'MySQL', dy: 'DynamoDB' })[picked];
+    const by = btn.hasAttribute('data-decide') ? 'Claude decided (you let it)' : 'You answered';
+    dash.innerHTML = `<div class="dh">Lantern <span class="st ok">Answer sent</span></div><div class="qcard" style="border-color:#1D6B36"><b>${by}:</b> ${label}<div class="note">Claude carries on from here.</div></div>`;
+    hint.textContent = 'Claude got your answer instantly'; setStep(2);
+    // 2. Claude continues and publishes
+    if (!(await typeLines(id, [[`✔ answer received: ${label}`, 'ok', 500], ['● record_decision → ADR-001 saved', 'dim', 450], ['● Writing the Storage section…', 'dim', 700], ['● publish_artifact → docs/design-doc.md (v1)', 'am', 300]]))) return;
+    // 3. review
+    const sents = ['Invoices are stored in ' + label + ', one table per aggregate.', 'Numbers are allocated per merchant inside the same transaction.', 'A nightly job reconciles payments against open invoices.'];
+    let commented = -1;
+    const drawDoc = (state) => {
+      dash.innerHTML = `<div class="dh">Lantern <span class="st">${state === 'approved' ? 'Approved' : 'Needs review'}</span></div>
+      <div class="doc"><div class="meta"><b>design-doc.md</b> · v${state === 'v2' || state === 'approved' ? 2 : 1} · ${state === 'approved' ? 'approved' : 'needs review'}</div><h5>Storage</h5>
+        ${sents.map((s, i) => `<button class="sent ${commented === i ? 'commented' : ''}" data-s="${i}" ${state === 'v1' ? '' : 'disabled'}>${esc(s)}</button>`).join('')}
+        ${commented >= 0 ? `<div class="bubble"><b>You:</b> ${state === 'v1' ? 'Make this stricter: what happens on retry?' : 'Make this stricter: what happens on retry?'}${state === 'v2' || state === 'approved' ? '<br><b>Claude:</b> Done. Retries reuse the same number (idempotency key). Republished as v2.' : ''}</div>` : ''}
+        <div class="row2">${state === 'v1' ? `<button class="dbtn pri" data-sendc ${commented < 0 ? 'disabled' : ''}>Send to Claude${commented >= 0 ? ' (1)' : ''}</button>` : state === 'v2' ? '<button class="dbtn grn" data-approve>✓ Approve v2</button>' : '<span class="note">Claude won’t edit an approved version; later changes start a new draft.</span>'}</div>
+        ${state === 'v1' ? `<div class="note">${commented < 0 ? 'Click any sentence to comment on it.' : 'Comment saved. Send it when you are ready.'}</div>` : ''}</div>`;
+    };
+    drawDoc('v1'); hint.textContent = 'Click a sentence to comment on it'; setStep(3);
+    const docClick = (e) => { const s = e.target.closest('[data-s]'); if (s && !s.disabled) { commented = Number(s.dataset.s); drawDoc('v1'); } };
+    dash.addEventListener('click', docClick);
+    await choose('[data-sendc]:not([disabled])');
+    dash.removeEventListener('click', docClick);
+    if (id !== run) return;
+    drawDoc('sent-wait'); dash.querySelector('.row2').innerHTML = '<span class="note">Sent to Claude as one to-do list…</span>';
+    if (!(await typeLines(id, [['● check_inbox → 1 comment on “' + sents[commented].slice(0, 34) + '…”', 'dim', 600], ['● reply_comment · resolve · republish → v2', 'am', 700], ['✔ docs/design-doc.md is now v2', 'ok', 300]]))) return;
+    drawDoc('v2'); hint.textContent = 'Claude replied and republished. Approve it';
+    await choose('[data-approve]');
+    if (id !== run) return;
+    drawDoc('approved'); setStep(4);
+    await typeLines(id, [['✔ v2 approved. Claude moves on to the API spec.', 'ok', 200]]);
+    hint.textContent = 'That is the whole loop. Zero terminal typing.'; replay.hidden = false;
+  }
+  replay.addEventListener('click', demo);
+  const demoObs = new IntersectionObserver((es) => { if (es[0].isIntersecting) { demoObs.disconnect(); demo(); } }, { threshold: 0.25 });
+  demoObs.observe($('#demo'));
+
+  // ---- feature explorer -------------------------------------------------------------------------------------
+  const F = [
+    { id: 'q', icon: '❓', name: 'Questions', tag: 'Cards, not paragraphs', img: 'assets/questions.png',
+      body: 'Claude asks through a tool instead of scrollback. Every question has options, a recommended pick and your note.',
+      points: ['Several sessions, one inbox: questions are grouped by session', '“Let Claude decide” and timeouts that fall back to its pick', 'Non-blocking questions: Claude goes ahead, you Keep it or Change it later'], chips: ['ask_user', 'wait_for_answer', 'get_answers'] },
+    { id: 'r', icon: '📝', name: 'Documents & review', tag: 'Comment like in a doc', img: 'assets/review.png',
+      body: 'Anything meant for you is published, versioned and rendered. Select text, comment, send them all as one to-do list.',
+      points: ['Select any sentence to comment; comments are saved instantly', 'Every version kept: diff, history and one-click restore', 'Approve a version and Claude is told not to touch it'], chips: ['publish_artifact', 'check_inbox', 'reply_comment'] },
+    { id: 'h', icon: '⏪', name: 'History & rollback', tag: 'Undo a direction', img: 'assets/history.png',
+      body: 'Restoring never deletes. The old content is republished on top, and Claude gets the list of what to undo, including a task to revert code.',
+      points: ['See exactly what changed between versions', 'Give a reason so Claude does not bring the change back', 'A revert task lands on the plan board'], chips: ['Restore', 'Diff', 'Approve'] },
+    { id: 's', icon: '🧬', name: 'API specs & diagrams', tag: 'Templates with structure', img: 'assets/sequence.png',
+      body: 'PRD, design doc, LLD, API spec, ADR and data schema are structured templates. API specs get a sequence diagram per API; schemas get an ER diagram.',
+      points: ['Comment on a numbered step of a sequence, not a vague paragraph', 'Templates are validated, so documents stay consistent', 'Override a template per project in .lantern/templates/'], chips: ['list_templates', 'api_spec', 'data_schema'] },
+    { id: 'd', icon: '🏛️', name: 'Decisions', tag: 'ADRs that write themselves', img: 'assets/decisions.png',
+      body: 'Settled questions become decision records with context, alternatives and consequences, and provisional ones show what Claude assumed.',
+      points: ['Supersede a decision and the old record is kept', 'Technology tags on the Overview come from accepted decisions', 'Each ADR is also a reviewable file in docs/adr/'], chips: ['record_decision', 'ADR', 'supersede'] },
+    { id: 'p', icon: '🗂️', name: 'Plan & tests', tag: 'What is Claude doing?', img: 'assets/plan.png',
+      body: 'A board by phase, what each session is doing right now, and test results read straight from Claude’s own test output.',
+      points: ['Failures show the error and Claude’s verdict: test wrong or code wrong?', 'Requirements with no test are called out', 'A timeline of everything that happened, filterable'], chips: ['update_progress', 'describe_tests', 'go · pytest · jest'], extra: 'tests.png' },
+    { id: 'm', icon: '🎙️', name: 'Message Claude', tag: 'Steer without the terminal', mock: true,
+      body: 'A bar at the bottom of the dashboard sends a message to the right session: auto-routed, a specific one, all of them, or a brand-new one. Type, or speak.',
+      points: ['Delivered on Claude’s next step or when it stops', 'Pause Claude blocks every tool call until you resume', 'Listen mode keeps Claude waiting for you after it finishes'], chips: ['Auto', 'All sessions', 'New session', 'Voice'] },
+    { id: 'u', icon: '🏮', name: 'The Hub', tag: 'Every project at a glance', img: 'assets/hub.png',
+      body: 'One window for all your Lantern projects: running or stopped, questions waiting, reviews, failing tests. Start, stop and create from here.',
+      points: ['Notifications when a session asks something', 'New Lantern: pick a folder, say what to build, start Claude', 'A compact menu-bar view of what needs you'], chips: ['lantern hub', 'lantern list'] },
+  ];
+  const ft = $('#ftabs'); const fp = $('#fpanel');
+  ft.innerHTML = F.map((f, i) => `<button class="ftab" role="tab" id="t-${f.id}" aria-selected="${i === 0}" aria-controls="fpanel" data-i="${i}"><span aria-hidden="true">${f.icon}</span><span><b>${f.name}</b><small>${f.tag}</small></span></button>`).join('');
+  function showFeature(i) {
+    const f = F[i];
+    $$('.ftab', ft).forEach((t, k) => t.setAttribute('aria-selected', String(k === i)));
+    fp.setAttribute('aria-labelledby', `t-${f.id}`);
+    const shot = f.mock
+      ? `<div class="shot"><div class="bar"><i></i><i></i><i></i></div><div class="cmdmock"><div class="b"><div>To: Auto (best session)</div><div class="t">Tell Claude something, or ask it to change course</div><div>🎙</div><div class="s">Send</div></div><p style="color:#6B6F7A;font-size:13px;margin:12px 0 0">Auto: goes to Session A, which published this file</p></div></div>`
+      : `<div class="shot"><div class="bar"><i></i><i></i><i></i></div><img src="${f.img}" alt="${f.name} screen in the Lantern dashboard" width="1200" height="${f.id === 'q' ? 1200 : 835}"></div>`;
+    fp.innerHTML = `<h3>${f.name}</h3><p style="margin:0">${f.body}</p><ul>${f.points.map((p) => `<li>${p}</li>`).join('')}</ul>${shot}<div class="chips">${f.chips.map((c) => `<span class="chip">${c}</span>`).join('')}</div>`;
+  }
+  ft.addEventListener('click', (e) => { const b = e.target.closest('.ftab'); if (b) showFeature(Number(b.dataset.i)); });
+  ft.addEventListener('keydown', (e) => {
+    if (!['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+    const cur = $$('.ftab', ft).findIndex((t) => t.getAttribute('aria-selected') === 'true');
+    const n = (cur + (e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : -1) + F.length) % F.length;
+    showFeature(n); $$('.ftab', ft)[n].focus(); e.preventDefault();
+  });
+  showFeature(0);
+  // Auto-advance until the visitor touches the tabs.
+  let auto = !reduce; let ai = 0;
+  ft.addEventListener('pointerdown', () => { auto = false; });
+  ft.addEventListener('focusin', () => { auto = false; });
+  setInterval(() => { if (auto && document.visibilityState === 'visible') { ai = (ai + 1) % F.length; showFeature(ai); } }, 6500);
+
+  // ---- reveal on scroll, count-up, nav shadow, hero glow ---------------------------------------------------------
+  const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: 0.12 });
+  $$('.reveal').forEach((el) => io.observe(el));
+  const co = new IntersectionObserver((es) => es.forEach((e) => {
+    if (!e.isIntersecting) return;
+    co.unobserve(e.target);
+    const n = Number(e.target.dataset.count); const t0 = performance.now();
+    const tick = (t) => { const p = reduce ? 1 : Math.min(1, (t - t0) / 1100); e.target.textContent = Math.round(n * (1 - Math.pow(1 - p, 3))); if (p < 1) requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+  }), { threshold: 0.6 });
+  $$('[data-count]').forEach((el) => co.observe(el));
+  const nav = $('#nav');
+  addEventListener('scroll', () => nav.classList.toggle('scrolled', scrollY > 8), { passive: true });
+  const hero = $('.hero');
+  if (!reduce) hero.addEventListener('pointermove', (e) => { const r = hero.getBoundingClientRect(); hero.style.setProperty('--mx', `${e.clientX - r.left}px`); hero.style.setProperty('--my', `${e.clientY - r.top}px`); });
+})();
+</script>
+</body>
+</html>
