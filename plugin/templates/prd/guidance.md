@@ -1,0 +1,1 @@
+One-page product requirements. problem: who hurts and why, 2-3 sentences. users: who it is for. goals / non_goals: short lines. success_metrics: measurable. scope: what ships first. open_questions: only real ones (also ask them with ask_user).

@@ -1,0 +1,60 @@
+{
+  "description": "Lantern: SessionStart starts the project's daemon (only where .lantern/ exists) and adds context; PreToolUse sends docs/ writes through publish_artifact and honours Pause; PostToolUse records files and test runs and delivers dashboard messages; Stop hands over messages (and listens, if on); UserPromptSubmit logs terminal prompts.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/lantern.js\" hook session-start --source plugin",
+            "timeout": 20
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/lantern.js\" hook pre-tool --source plugin",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/lantern.js\" hook post-tool --source plugin",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/lantern.js\" hook stop --source plugin",
+            "timeout": 900
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/lantern.js\" hook prompt --source plugin",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

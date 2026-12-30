@@ -1,0 +1,19 @@
+{
+  "name": "lantern",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Claude Code plugin: a localhost dashboard for questions, documents, decisions and progress.",
+  "bin": {
+    "lantern": "bin/lantern.js"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "test": "node --test --test-concurrency=1 --test-timeout=60000 \"test/*.test.js\"",
+    "fake-claude": "node test/fake-claude.js",
+    "e2e:browser": "node test/browser-e2e.js",
+    "e2e:browser:v1": "node test/browser-e2e-v1.js",
+    "e2e:browser:v2": "node test/browser-e2e-v2.js"
+  }
+}

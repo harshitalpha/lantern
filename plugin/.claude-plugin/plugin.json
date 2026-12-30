@@ -1,0 +1,5 @@
+{
+  "name": "lantern",
+  "version": "0.1.0",
+  "description": "Moves the conversation with Claude Code into a localhost dashboard: questions, documents, decisions and progress."
+}

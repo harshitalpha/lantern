@@ -1,0 +1,27 @@
+{
+  "name": "blocking-question",
+  "description": "Claude asks which database invoices should live in; you answer in the dashboard; Claude gets your answer and note. The first blocking question is what creates .lantern/.",
+  "steps": [
+    { "hook": "SessionStart", "expect": { "lantern_dir": false } },
+    { "call": "get_project_context", "expect": { "set_up": false } },
+    {
+      "call": "ask_user",
+      "args": {
+        "kind": "single_choice",
+        "title": "Which database should invoices live in?",
+        "body": "Invoices need unique numbers per merchant and month-end reconciliation queries. This choice changes the schema, migrations and the repo layer.",
+        "options": [
+          { "id": "pg", "label": "PostgreSQL", "detail": "Unique constraints, transactions and SQL for reconciliation. Strong default." },
+          { "id": "mysql", "label": "MySQL", "detail": "Same guarantees; pick if your team already operates it." },
+          { "id": "dynamo", "label": "DynamoDB", "detail": "Scales easily, but reconciliation queries get awkward." }
+        ],
+        "recommended": "pg",
+        "context": { "artifact_path": "docs/design-doc.md", "section": "Storage", "activity": "drafting the storage section" }
+      },
+      "user": { "answer": "pg", "note": "we already run Postgres for payments", "delay_ms": 1500 },
+      "expect": { "status": "answered", "answer": "pg", "decided_by": "user", "note": "we already run Postgres for payments", "lantern_dir": true }
+    },
+    { "call": "get_project_context", "expect": { "set_up": true } },
+    { "hook": "Stop", "expect": { "decision": "allow" } }
+  ]
+}

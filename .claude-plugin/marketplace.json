@@ -1,0 +1,13 @@
+{
+  "name": "lantern",
+  "owner": { "name": "Lantern" },
+  "description": "Marketplace for the Lantern plugin",
+  "plugins": [
+    {
+      "name": "lantern",
+      "source": "./plugin",
+      "description": "Moves the conversation with Claude Code into a localhost dashboard: questions, documents, decisions and progress.",
+      "version": "0.1.0"
+    }
+  ]
+}

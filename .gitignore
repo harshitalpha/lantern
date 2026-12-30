@@ -1,0 +1,4 @@
+.lantern/
+!.lantern/lantern.json
+.DS_Store
+node_modules/

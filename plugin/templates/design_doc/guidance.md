@@ -1,0 +1,1 @@
+High-level design. architecture: the shape in a paragraph. components: name + one-line responsibility. data_flow: how a request moves. failure_modes: what breaks and what happens. alternatives: options rejected and why.

@@ -1,0 +1,52 @@
+{
+  "type": "object",
+  "properties": {
+    "context": {
+      "type": "string",
+      "minLength": 1
+    },
+    "decision": {
+      "type": "string",
+      "minLength": 1
+    },
+    "alternatives": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "option": {
+            "type": "string",
+            "minLength": 1
+          },
+          "why_not": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "option",
+          "why_not"
+        ]
+      }
+    },
+    "consequences": {
+      "type": "string",
+      "minLength": 1
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "accepted",
+        "provisional",
+        "superseded"
+      ]
+    }
+  },
+  "required": [
+    "context",
+    "decision",
+    "alternatives",
+    "consequences",
+    "status"
+  ]
+}

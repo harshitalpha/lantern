@@ -1,0 +1,24 @@
+{
+  "name": "auth-question",
+  "description": "A second session, in another terminal, asks how merchants should authenticate; you let Claude decide.",
+  "steps": [
+    { "hook": "SessionStart", "expect": { "lantern_dir": true } },
+    { "call": "get_project_context", "expect": { "set_up": true } },
+    {
+      "call": "ask_user",
+      "args": {
+        "kind": "single_choice",
+        "title": "How should merchants authenticate to the API?",
+        "body": "Every merchant call needs to identify the merchant. This decides the auth middleware and how keys are issued.",
+        "options": [
+          { "id": "api_keys", "label": "API keys per merchant", "detail": "Simple to issue and rotate; fits server-to-server calls." },
+          { "id": "oauth", "label": "OAuth client credentials", "detail": "Standard and scoped, but more moving parts." }
+        ],
+        "recommended": "api_keys",
+        "context": { "artifact_path": "docs/design-doc.md", "section": "Auth", "activity": "writing the Auth section" }
+      },
+      "user": { "let_claude_decide": true, "delay_ms": 1000 },
+      "expect": { "status": "answered", "answer": "api_keys", "decided_by": "claude" }
+    }
+  ]
+}

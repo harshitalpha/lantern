@@ -1,0 +1,1 @@
+API spec. Group APIs (Read, Write, ...). Every API needs name, method, path, input and output as JSON examples, errors, and a sequence: participants (columns) and steps whose from/to are indexes into participants, kind call | return | note | async. The dashboard draws the diagram from this, so keep it current when the API changes.
