@@ -196,6 +196,35 @@ details p { margin: 0 0 16px; font-size: 15px; }
 footer { border-top: 1px solid var(--line); padding: 28px 0; color: var(--muted); font-size: 14px; }
 footer .wrap { display: flex; flex-wrap: wrap; gap: 14px; justify-content: space-between; }
 
+
+/* --- lantern light: beam, embers, hanging lantern, glow cards, lighting steps --- */
+#prog { position: fixed; top: 0; left: 0; height: 3px; width: 100%; transform-origin: 0 50%; transform: scaleX(0); background: linear-gradient(90deg, #B45309, #FBBF24, #FDE68A); box-shadow: 0 0 12px #FBBF24; z-index: 70; }
+#beam { position: fixed; inset: 0; pointer-events: none; z-index: 45; opacity: 0; transition: opacity .6s;
+  background: radial-gradient(circle 340px at var(--bx, 70%) var(--by, 30%), rgba(251, 191, 36, 0.07) 0%, transparent 100%),
+              radial-gradient(circle 520px at var(--bx, 70%) var(--by, 30%), transparent 0%, rgba(4, 5, 8, 0.28) 100%); }
+.beamtoggle { border: 1px solid var(--line); background: var(--panel); color: var(--text); border-radius: 10px; min-height: 42px; padding: 0 12px; font-size: 13px; font-weight: 600; }
+.beamtoggle[aria-pressed="true"] { border-color: rgba(251, 191, 36, .5); color: var(--amber); }
+#embers { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.hang { position: absolute; top: 0; left: max(20px, calc(50% - 540px)); width: 64px; z-index: 3; border: 0; background: none; padding: 0; transform-origin: 32px 0; animation: sway 5s ease-in-out infinite alternate; cursor: pointer; }
+.hang:hover { animation-duration: 1.6s; }
+@keyframes sway { from { transform: rotate(-5deg); } to { transform: rotate(5deg); } }
+.hang svg { display: block; overflow: visible; }
+.hang .halo { opacity: .55; transition: opacity .5s, transform .5s; transform-origin: 32px 78px; }
+.hang .flame { transform-origin: 32px 86px; animation: flame .18s ease-in-out infinite alternate; }
+@keyframes flame { from { transform: scale(1, 1) rotate(-2deg); } to { transform: scale(.9, 1.12) rotate(2deg); } }
+body.lit .hang .halo { opacity: 1; transform: scale(1.5); }
+.hang small { position: absolute; left: 62px; top: 56px; white-space: nowrap; font-size: 12px; color: var(--muted); }
+.hero { padding-top: 112px; }
+h1 em { animation: flick 7s infinite; }
+@keyframes flick { 0%, 44%, 52%, 100% { filter: brightness(1); } 45% { filter: brightness(.78); } 46% { filter: brightness(1.2); } 47% { filter: brightness(.9); } 48% { filter: brightness(1.1); } }
+.demo.lit { border-color: rgba(251, 191, 36, .45); box-shadow: 0 30px 80px rgba(0, 0, 0, .55), 0 0 70px rgba(251, 191, 36, .2); transition: box-shadow .8s, border-color .8s; }
+.demo.lit .term { box-shadow: inset 0 0 40px rgba(251, 191, 36, .1); }
+.card, .qbox, .flow .st, .fpanel, details { background: radial-gradient(260px circle at var(--px, -999px) var(--py, -999px), rgba(251, 191, 36, .12), transparent 65%), var(--panel); }
+.flow .st::before { background: #2c303a; color: #7d818c; transition: background .5s, color .5s, box-shadow .5s; }
+.flow .st { transition: border-color .6s; }
+.flow .st.lit { border-color: rgba(251, 191, 36, .35); }
+.flow .st.lit::before { background: var(--amber); color: #16181D; box-shadow: 0 0 0 6px rgba(251, 191, 36, .15), 0 0 28px rgba(251, 191, 36, .6); }
+
 @media (max-width: 980px) {
   .hero .grid, .priv, .quick { grid-template-columns: 1fr; }
   .explorer { grid-template-columns: 1fr; }
@@ -206,11 +235,13 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 14px; justify-content: space
   nav.top .links { display: none; }
 }
 @media (max-width: 620px) { .cards, .flow { grid-template-columns: 1fr; } .hero { padding-top: 40px; } section { padding: 60px 0; } }
-@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } .reveal { opacity: 1; transform: none; } .term .ln { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { #beam, #embers { display: none; } * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } .reveal { opacity: 1; transform: none; } .term .ln { opacity: 1; } }
 </style>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
+<div id="prog" aria-hidden="true"></div>
+<div id="beam" aria-hidden="true"></div>
 
 <nav class="top" id="nav" aria-label="Main">
   <div class="wrap">
@@ -220,6 +251,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 14px; justify-content: space
     </a>
     <div class="links"><a href="#why">Why</a><a href="#features">Features</a><a href="#how">How it works</a><a href="#install">Install</a><a href="#faq">FAQ</a></div>
     <span class="sp"></span>
+    <button class="beamtoggle" id="beam-toggle" aria-pressed="false" title="Toggle the lantern light that follows your cursor">💡 Light</button>
     <a class="btn" href="https://github.com/harshitalpha/lantern" rel="noopener">GitHub ↗</a>
     <a class="btn amber" href="#install">Get Lantern</a>
   </div>
@@ -227,6 +259,20 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 14px; justify-content: space
 
 <main id="main">
 <header class="hero" id="top">
+  <canvas id="embers" aria-hidden="true"></canvas>
+  <button class="hang" id="hang" aria-label="Toggle the lantern light">
+    <svg width="64" height="120" viewBox="0 0 64 120" aria-hidden="true">
+      <defs><radialGradient id="halo"><stop offset="0" stop-color="#FBBF24" stop-opacity=".9"/><stop offset="1" stop-color="#FBBF24" stop-opacity="0"/></radialGradient></defs>
+      <line x1="32" y1="0" x2="32" y2="34" stroke="#555a66" stroke-width="2"/>
+      <circle class="halo" cx="32" cy="78" r="58" fill="url(#halo)"/>
+      <path d="M22 34h20l2 6H20z" fill="#2a2e37" stroke="#555a66"/>
+      <path d="M21 40h22l3 10v34a6 6 0 0 1-6 6H24a6 6 0 0 1-6-6V50z" fill="#1d2027" stroke="#6b707c" stroke-width="2"/>
+      <path class="flame" d="M32 66c7 7 8 13 0 22-8-9-7-15 0-22z" fill="#FBBF24"/>
+      <path class="flame" d="M32 76c3 3 4 6 0 10-4-4-3-7 0-10z" fill="#FFF3C4"/>
+      <path d="M20 96h24" stroke="#555a66" stroke-width="3" stroke-linecap="round"/>
+    </svg>
+    <small>click the lantern</small>
+  </button>
   <div class="wrap grid">
     <div>
       <span class="pill"><i></i> A Claude Code plugin · runs only on your machine</span>
@@ -412,11 +458,12 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 14px; justify-content: space
 
   async function demo() {
     const id = ++run;
-    term.innerHTML = ''; setStep(0); replay.hidden = true;
+    term.innerHTML = ''; setStep(0); replay.hidden = true; $('#demo').classList.remove('lit');
     hint.textContent = 'Claude is working… it will need a decision';
     dash.innerHTML = '<div class="dh">Lantern <span class="st">No session waiting</span></div><div class="note">Nothing needs you right now.</div>';
     await wait(500);
     if (!(await typeLines(id, [['$ claude', 'you', 300], ['› Design invoice storage for the new service', 'you', 600], ['● Reading the PRD… need one decision before the design doc.', 'dim', 700], ['● ask_user → Lantern (question sent to your dashboard)', 'am', 300]]))) return;
+    $('#demo').classList.add('lit'); // the lantern lights up when Claude calls ask_user
     // 1. the question
     let picked = 'pg';
     const draw = () => {
@@ -545,6 +592,74 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 14px; justify-content: space
   addEventListener('scroll', () => nav.classList.toggle('scrolled', scrollY > 8), { passive: true });
   const hero = $('.hero');
   if (!reduce) hero.addEventListener('pointermove', (e) => { const r = hero.getBoundingClientRect(); hero.style.setProperty('--mx', `${e.clientX - r.left}px`); hero.style.setProperty('--my', `${e.clientY - r.top}px`); });
+
+  // ---- lantern light: cursor beam, embers, glow cards, lighting steps, scroll flame ----------------------------
+  const fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
+  const beam = $('#beam'); const bt = $('#beam-toggle');
+  let beamOn = false; let bx = innerWidth * 0.7, by = innerHeight * 0.3, tx = bx, ty = by, raf = 0;
+  function frame() {
+    bx += (tx - bx) * 0.14; by += (ty - by) * 0.14;
+    beam.style.setProperty('--bx', bx + 'px'); beam.style.setProperty('--by', by + 'px');
+    raf = beamOn ? requestAnimationFrame(frame) : 0;
+  }
+  function setBeam(on) {
+    beamOn = on; beam.style.opacity = on ? 1 : 0; bt.setAttribute('aria-pressed', String(on));
+    document.body.classList.toggle('lit', !on);
+    if (on && !raf) raf = requestAnimationFrame(frame);
+  }
+  addEventListener('pointermove', (e) => { tx = e.clientX; ty = e.clientY; }, { passive: true });
+  bt.addEventListener('click', () => setBeam(!beamOn));
+  $('#hang').addEventListener('click', () => setBeam(!beamOn));
+  if (fine && !reduce) setBeam(true); else document.body.classList.add('lit');
+
+  // glow that follows the pointer inside cards
+  const GLOW = '.card,.qbox,.flow .st,.fpanel,details';
+  let glowEl = null;
+  document.addEventListener('pointermove', (e) => {
+    const t = e.target.closest ? e.target.closest(GLOW) : null;
+    if (glowEl && glowEl !== t) { glowEl.style.removeProperty('--px'); glowEl.style.removeProperty('--py'); }
+    glowEl = t;
+    if (t) { const r = t.getBoundingClientRect(); t.style.setProperty('--px', (e.clientX - r.left) + 'px'); t.style.setProperty('--py', (e.clientY - r.top) + 'px'); }
+  }, { passive: true });
+
+  // the four steps light up one after another
+  const flow = $('.flow');
+  const fo = new IntersectionObserver((es) => { if (!es[0].isIntersecting) return; fo.disconnect();
+    $$('.flow .st').forEach((el, i) => setTimeout(() => el.classList.add('lit'), reduce ? 0 : 450 * i)); }, { threshold: 0.35 });
+  fo.observe(flow);
+
+  // scroll "flame" progress
+  const prog = $('#prog');
+  const onScroll = () => { const m = document.documentElement.scrollHeight - innerHeight; prog.style.transform = `scaleX(${m > 0 ? scrollY / m : 0})`; };
+  addEventListener('scroll', onScroll, { passive: true }); onScroll();
+
+  // floating embers in the hero that drift toward the cursor
+  const cv = $('#embers');
+  if (cv && !reduce) {
+    const ctx = cv.getContext('2d'); let W = 0, H = 0, on = true, mx = -999, my = -999;
+    const P = Array.from({ length: 48 }, () => ({ x: Math.random(), y: Math.random(), r: 0.8 + Math.random() * 1.8, v: 0.04 + Math.random() * 0.12, d: Math.random() * 6.28, ph: Math.random() * 6.28 }));
+    const size = () => { const r = cv.getBoundingClientRect(); W = cv.width = r.width; H = cv.height = r.height; };
+    size(); addEventListener('resize', size);
+    hero.addEventListener('pointermove', (e) => { const r = cv.getBoundingClientRect(); mx = e.clientX - r.left; my = e.clientY - r.top; }, { passive: true });
+    hero.addEventListener('pointerleave', () => { mx = my = -999; });
+    new IntersectionObserver((es) => { on = es[0].isIntersecting; if (on) loop(); }).observe(hero);
+    function loop() {
+      if (!on) return;
+      ctx.clearRect(0, 0, W, H);
+      for (const p of P) {
+        p.ph += 0.03; p.y -= p.v / 100; p.x += Math.sin(p.ph * 0.5 + p.d) * 0.0004;
+        if (p.y < -0.02) { p.y = 1.02; p.x = Math.random(); }
+        let x = p.x * W, y = p.y * H;
+        const dx = mx - x, dy = my - y, dist = Math.hypot(dx, dy);
+        let a = 0.18 + 0.22 * Math.sin(p.ph);
+        if (dist < 170) { a += (1 - dist / 170) * 0.6; p.x += dx / W * 0.01; p.y += dy / H * 0.01; }
+        ctx.fillStyle = `rgba(251,191,36,${Math.max(0, a * 0.25)})`; ctx.beginPath(); ctx.arc(x, y, p.r * 4, 0, 6.28); ctx.fill();
+        ctx.fillStyle = `rgba(253,230,138,${Math.max(0, Math.min(1, a))})`; ctx.beginPath(); ctx.arc(x, y, p.r, 0, 6.28); ctx.fill();
+      }
+      requestAnimationFrame(loop);
+    }
+    loop();
+  }
 })();
 </script>
 </body>
