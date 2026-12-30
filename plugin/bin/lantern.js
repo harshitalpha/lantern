@@ -26,10 +26,13 @@ Usage:
   lantern uninstall        Remove the plugin  [--scope user|project|local]; never touches .lantern/ or docs/
   lantern doctor           Check Claude Code, the plugin, the MCP server, hooks and the daemon
   lantern init --standalone  Write the MCP server and hooks into this project, with no plugin
-  lantern open             Set up Lantern in this folder if needed, start its daemon
+  lantern open [<folder>]  Set up Lantern in a folder if needed, start its daemon
                            and open the dashboard   [--no-browser]
+  lantern init <folder>    Create .lantern/ and register the project  [--name <name>]
+  lantern list [--json]    Every project on this machine and whether it is running
+  lantern hub              Open the Lantern Hub: all projects in one window  [--no-browser] [--port N]
   lantern status           Show this folder's Lantern daemon and sessions
-  lantern stop             Stop this folder's Lantern daemon
+  lantern stop [<folder>]  Stop a folder's Lantern daemon (default: this folder)
   lantern off              Switch Lantern off in this folder (writes ${OFF_MARKER})
   lantern on               Switch it back on
 
@@ -77,9 +80,11 @@ async function readStdinJson() {
 
 // ---- commands ----------------------------------------------------------------
 
+const targetRoot = (args) => (args._[1] ? path.resolve(args._[1]) : findRoot(args.dir || process.cwd()));
+
 async function cmdOpen(args) {
   const { ensureDaemon } = require('../src/client');
-  const root = findRoot(args.dir || process.cwd());
+  const root = targetRoot(args);
   if (isOff(root)) die(`Lantern is off in ${root}. Run \`lantern on\` first.`);
   const created = !isSetUp(root);
   ensureSetup(root);
@@ -108,13 +113,48 @@ async function cmdStatus(args) {
 
 async function cmdStop(args) {
   const { findDaemon, call } = require('../src/client');
-  const root = findRoot(args.dir || process.cwd());
+  const root = targetRoot(args);
   const conn = isSetUp(root) ? await findDaemon(root) : null;
   if (!conn) { console.log('No Lantern daemon is running here.'); return; }
   await call(conn, 'POST', '/internal/shutdown', {});
   const lock = projectPaths(root).lock;
   for (let i = 0; i < 50 && exists(lock); i++) await new Promise((r) => setTimeout(r, 100));
   console.log(`Stopped the Lantern daemon (pid ${conn.pid}).`);
+}
+
+// lantern init <folder> --name <name>: create .lantern/ and the registry entry (the hub uses this).
+function cmdInit(args) {
+  if (args.standalone) return runInstaller('init', args);
+  const folder = args._[1];
+  if (!folder) die('Usage: lantern init <folder> [--name <name>]   (or: lantern init --standalone)');
+  const root = path.resolve(folder);
+  if (!exists(root) || !fs.statSync(root).isDirectory()) die(`${root} is not a folder.`);
+  if (isOff(root)) die(`Lantern is off in ${root}. Run \`lantern on --dir ${root}\` first.`);
+  const already = isSetUp(root);
+  const p = ensureSetup(root);
+  if (typeof args.name === 'string' && args.name.trim()) {
+    const cfg = JSON.parse(fs.readFileSync(p.config, 'utf8'));
+    cfg.project_name = args.name.trim();
+    fs.writeFileSync(p.config, JSON.stringify(cfg, null, 2) + '\n');
+    require('../src/hubdir').register(root, { id: cfg.project_id, name: cfg.project_name, project_name: cfg.project_name });
+  }
+  console.log(`${already ? 'Lantern was already set up' : 'Set up Lantern'} in ${p.dir}`);
+}
+
+// lantern list [--json]: every registered project and whether it is running.
+function cmdList(args) {
+  const rows = require('../src/hub/hub-core').listProjects();
+  if (args.json) { console.log(JSON.stringify(rows, null, 2)); return; }
+  if (!rows.length) { console.log('No Lantern projects registered yet. Run `lantern open` in a project folder.'); return; }
+  for (const r of rows) {
+    const state = r.missing ? 'folder not found' : r.running ? `running on :${r.port}` : 'stopped';
+    console.log(`${r.name.padEnd(24)} ${state.padEnd(20)} ${r.root}`);
+  }
+}
+
+async function cmdHub(args) {
+  const { runHub } = require('../src/hub/hub-server');
+  await runHub(args);
 }
 
 function cmdOff(args) {
@@ -214,7 +254,10 @@ async function main() {
     case 'stop': return cmdStop(args);
     case 'off': return cmdOff(args);
     case 'on': return cmdOn(args);
-    case 'install': case 'upgrade': case 'uninstall': case 'doctor': case 'init': return runInstaller(cmd, args);
+    case 'install': case 'upgrade': case 'uninstall': case 'doctor': return runInstaller(cmd, args);
+    case 'init': return cmdInit(args);
+    case 'list': return cmdList(args);
+    case 'hub': return cmdHub(args);
     case 'daemon': return cmdDaemon(args);
     case 'mcp': return cmdMcp(args);
     case 'hook': return cmdHook(args);

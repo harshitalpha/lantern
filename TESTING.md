@@ -20,7 +20,7 @@ NPM_CONFIG_USERCONFIG=/dev/null node --test --test-concurrency=1 --test-timeout=
 ## 2. Browser end-to-end (local Chrome, fake Claude)
 
 ```sh
-node test/browser-e2e.js && node test/browser-e2e-v1.js && node test/browser-e2e-v2.js
+node test/browser-e2e.js && node test/browser-e2e-v1.js && node test/browser-e2e-v2.js && node test/browser-e2e-hub.js
 ```
 
 Uses a locally installed Chrome/Chromium headlessly (set `CHROME_PATH` if it isn't found; the script says
@@ -46,6 +46,20 @@ node plugin/bin/lantern.js doctor                       # read-only health check
 ```
 The installer tests use a fake `claude` and a temp home folder, so they never touch your real Claude Code setup.
 A real `lantern install` changes your Claude Code settings (it adds a plugin): do that only where you mean to.
+
+## 3c. The Lantern Hub
+
+`node test/browser-e2e-hub.js` runs the hub against a temp `LANTERN_HOME` with fake "open terminal / notify" actions, so it
+never writes to your real `~/.lantern`. To look at it yourself with a few throwaway projects:
+
+```sh
+export LANTERN_HOME=/tmp/lantern-hub-try          # keeps everything out of your real home folder
+mkdir -p /tmp/demo/a /tmp/demo/b
+node plugin/bin/lantern.js open /tmp/demo/a --no-browser
+node plugin/bin/lantern.js open /tmp/demo/b --no-browser
+node plugin/bin/lantern.js hub                    # prints and opens the hub link
+```
+Clean up: `node plugin/bin/lantern.js hub --stop; node plugin/bin/lantern.js stop /tmp/demo/a; node plugin/bin/lantern.js stop /tmp/demo/b`.
 
 ## 4. Real Claude Code (only when you want the real thing)
 

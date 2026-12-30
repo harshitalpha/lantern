@@ -385,4 +385,4 @@ function init(args) {
   return { ok: true };
 }
 
-module.exports = { install, upgrade, uninstall, doctor, init, Stop, cmpVersion, PLUGIN_ID };
+module.exports = { installed, claudeVersion, install, upgrade, uninstall, doctor, init, Stop, cmpVersion, PLUGIN_ID };

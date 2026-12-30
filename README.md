@@ -63,6 +63,38 @@ Push this folder, then replace `harshitalpha` above. Until then, use `sh install
 `LANTERN_REPO=harshitalpha/lantern` for the script. Deviation from the spec: `lantern` is a Node script (Node 22.13+) rather than a
 downloaded binary, so the script clones the repo into `~/.lantern/lantern` instead of downloading one.
 
+## Lantern Hub
+
+One window for every Lantern project on the machine (design: [Lantern Hub — backend design.md](Lantern%20Hub%20—%20backend%20design.md)).
+
+```sh
+lantern hub            # starts the hub in the background and opens it in your browser
+lantern hub --stop     # stop the hub (projects keep running)
+lantern list [--json]  # the same list in the terminal
+```
+
+- **Finds projects by itself:** every project registers in `~/.lantern/registry/<id>.json` the first time `.lantern/` is
+  created; every running daemon writes `~/.lantern/run/<id>.json` (pid, port, token, heartbeat every 10 s, mode 600).
+  A run file with a dead pid or a heartbeat older than 30 s counts as stopped and is removed. Projects in the system
+  temp folder are not registered (so tests and throwaway demos don't clutter it) unless `LANTERN_HOME` is set.
+- **The list:** running or stopped, phase, sessions, blocking questions, files waiting for review, failing tests, last
+  activity; filters (All, Needs you, Running, Stopped, by repo) and search. Stopped projects show their last known counts.
+- **Actions:** Open dashboard (starts the daemon first if needed), Start, Stop (asks first if a session is mid-task or a
+  question is open), open in terminal / editor, Reveal folder, Pin, Locate a moved folder, Forget (removes the registry entry
+  only; never touches the folder, `.lantern/` or `docs/`).
+- **New Lantern:** pick an existing folder or create one (optionally `git init`), name it, optionally say what to build, and
+  start Claude in your terminal, in the background (`claude -p`), or not yet. The dashboard opens on Questions.
+- **Notifications:** a system notification when a session asks a blocking question, a document is ready for review, or tests
+  start failing (macOS `osascript`, Linux `notify-send`); per kind in Settings, or muted per project in `~/.lantern/hub.json`.
+- **Menu-bar view:** `#tray` in the hub (the compact popover from the design): waiting-on-you items, running projects,
+  Open Hub, New Lantern, Notifications, Quit.
+- Daemon additions: `GET /api/summary`, `POST /api/daemon/shutdown` (`{force}`), and the CLI `open <folder> --no-browser`,
+  `init <folder> --name`, `stop [<folder>]`, `list`.
+
+Deviation from the design: the hub is a Node app that serves its UI on `127.0.0.1` (its own token, `~/.lantern/hub-run.json`),
+not a Tauri app, because no Rust toolchain was available and Lantern has no dependencies. There is therefore no native
+menu-bar icon, badge or launch-at-login; the UI only talks to the hub server (never to daemons), so a Tauri shell can wrap it later.
+
 ## Use
 
 - Start `claude` in any folder. Nothing is created until Claude first asks you a blocking question;
@@ -145,5 +177,6 @@ NPM_CONFIG_USERCONFIG=/dev/null node --test --test-concurrency=1 --test-timeout=
 node test/browser-e2e.js      # v0: two fake sessions + headless Chrome; screenshots/v0
 node test/browser-e2e-v1.js   # v1: publish, comment, send, approve, history, restore; screenshots/v1
 node test/browser-e2e-v2.js   # v2-v4: spec + sequence, ER, decisions, plan, tests, activity, command bar, pause; screenshots/v2-v4
+node test/browser-e2e-hub.js  # the Lantern Hub: list, filters, start/stop, locate/forget, New Lantern, settings, tray; screenshots/hub
 node test/fake-claude.js      # play the blocking-question scenario; you answer in the browser
 ```

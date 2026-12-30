@@ -47,6 +47,8 @@ function readLock(file) {
   try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; }
 }
 
+const hubdir = require('./hubdir');
+
 function writeJsonAtomic(file, obj) {
   const tmp = `${file}.${process.pid}.tmp`;
   fs.writeFileSync(tmp, JSON.stringify(obj, null, 2) + '\n');
@@ -151,6 +153,8 @@ class Daemon {
       this.releaseLock();
       throw err;
     }
+    this.announce();
+    this.timers.push(setInterval(() => this.heartbeat(), 10000));
     this.timers.push(setInterval(() => this.sweepDeadlines(), 1000));
     this.timers.push(setInterval(() => this.sweepSessions(), 5000));
     this.timers.push(setInterval(() => this.pingClients(), 25000));
@@ -158,6 +162,61 @@ class Daemon {
     for (const t of this.timers) t.unref();
     this.log(`daemon ${VERSION} pid ${process.pid} listening on 127.0.0.1:${this.port} for ${this.root}`);
     return { started: true, port: this.port, url: this.url() };
+  }
+
+  // ---- the machine-wide hub folder (~/.lantern) ---------------------------------------
+
+  // A project's id is created once and never changes; old projects without one get it now.
+  ensureProjectId() {
+    if (this.config.project_id) return this.config.project_id;
+    let stored = {};
+    try { stored = JSON.parse(fs.readFileSync(this.paths.config, 'utf8')); } catch { /* fresh */ }
+    if (!stored.project_id) { stored.project_id = require('node:crypto').randomUUID(); writeJsonAtomic(this.paths.config, stored); }
+    this.config.project_id = stored.project_id;
+    return stored.project_id;
+  }
+
+  announce() {
+    try {
+      const id = this.ensureProjectId();
+      hubdir.register(this.root, { id, name: this.config.project_name, project_name: this.config.project_name });
+      this.writeRunFile();
+    } catch (err) { this.log('could not write the hub registry:', err.message); }
+  }
+
+  writeRunFile() {
+    const id = this.config.project_id;
+    if (!id || !hubdir.shouldRegister(this.root)) return;
+    hubdir.writeRun(id, {
+      id, pid: process.pid, port: this.port, token: this.token, root: this.root,
+      started_at: this.startedAt, heartbeat_at: new Date().toISOString(), version: VERSION, last_summary: this.safeSummary(),
+    });
+  }
+
+  heartbeat() {
+    try { this.writeRunFile(); } catch (err) { this.log('heartbeat failed:', err.message); }
+  }
+
+  safeSummary() {
+    try { return this.summary(); } catch { return null; }
+  }
+
+  // One call per project for the hub's list.
+  summary() {
+    const open = this.store.listQuestions({ status: 'open' });
+    const arts = this.store.listArtifacts();
+    const p = this.projectView();
+    const last = this.store.listEvents({ limit: 1 })[0];
+    return {
+      name: this.config.project_name,
+      phase: p.phase_name,
+      sessions: this.sessionsView().filter((s) => s.status !== 'ended').map((s) => ({ id: s.id, label: s.label, status: s.status, activity: s.current_activity })),
+      blocking_questions: open.filter((q) => q.blocking).length,
+      pending_reviews: arts.filter((a) => a.status === 'needs_review' || a.status === 'draft').length,
+      failing_tests: this.work.testsView().totals.fail,
+      last_activity_at: last ? last.created_at : this.startedAt,
+      waiting: open.filter((q) => q.blocking).slice(0, 5).map((q) => ({ id: q.id, title: q.title, session_label: q.session_label || null, created_at: q.created_at })),
+    };
   }
 
   async listen() {
@@ -213,6 +272,11 @@ class Daemon {
       this.server.closeAllConnections?.();
       await new Promise((resolve) => this.server.close(() => resolve()));
     }
+    try {
+      const id = this.config.project_id;
+      if (id && this.store) hubdir.updateRegistry(id, { last_summary: this.safeSummary(), last_active_at: new Date().toISOString() });
+      if (id) hubdir.removeRun(id, process.pid);
+    } catch { /* best effort */ }
     if (this.store) this.store.close();
     this.releaseLock();
     if (this.opts.onStop) this.opts.onStop(reason);
@@ -330,6 +394,18 @@ class Daemon {
     // -- browser API --
     if (m === 'GET' && p === '/api/health') {
       return { ok: true, version: VERSION, project_id: this.config.project_id, root: this.root, pid: process.pid, port: this.port, started_at: this.startedAt };
+    }
+    if (m === 'GET' && p === '/api/summary') return this.summary();
+    if (m === 'POST' && p === '/api/daemon/shutdown') {
+      const body = await this.readBody(req);
+      const busy = [];
+      const live = this.store.liveSessions().filter((s) => s.status === 'active');
+      if (live.length) busy.push(`${live.length} session${live.length > 1 ? 's are' : ' is'} mid-task`);
+      const blocking = this.store.listQuestions({ status: 'open' }).filter((q) => q.blocking).length;
+      if (blocking) busy.push(`${blocking} blocking question${blocking > 1 ? 's are' : ' is'} open`);
+      if (busy.length && !body.force) throw new HttpError(409, `Busy: ${busy.join(', ')}`, { busy: true, reasons: busy });
+      setImmediate(() => this.stop('hub'));
+      return { ok: true };
     }
     if (m === 'GET' && p === '/api/bootstrap') return this.bootstrap();
     if (m === 'GET' && p === '/api/project') return this.projectView();

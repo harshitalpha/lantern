@@ -104,6 +104,11 @@ function ensureSetup(root) {
     '!templates/**',
     '',
   ].join('\n'));
+  // Announce the project to the machine-wide registry (~/.lantern/registry) for the Lantern Hub.
+  try {
+    const stored = JSON.parse(fs.readFileSync(p.config, 'utf8'));
+    require('./hubdir').register(root, { id: stored.project_id, name: stored.project_name, project_name: stored.project_name });
+  } catch { /* the registry is optional */ }
   return p;
 }
 
